@@ -1157,6 +1157,60 @@ QList<DownloadPriority> TorrentImpl::filePriorities() const
     return m_filePriorities;
 }
 
+void TorrentImpl::deleteInternalPieces(const QSet<int> &fileIndexes)
+{
+    if (!hasMetadata() || fileIndexes.isEmpty())
+        return;
+
+    for (const int index : fileIndexes)
+    {
+        if ((index < 0) || (index >= filesCount()))
+            return;
+    }
+
+    QList<DownloadPriority> priorities = filePriorities();
+    for (const int index : fileIndexes)
+        priorities[index] = DownloadPriority::Ignored;
+    prioritizeFiles(priorities);
+
+    // Build candidates from the complete selection, then retain only pieces
+    // whose every non-pad payload slice maps back into that selection.
+    QSet<int> candidates;
+    for (const int index : fileIndexes)
+    {
+        for (const int piece : m_torrentInfo.filePieces(index))
+            candidates.insert(piece);
+    }
+
+    std::vector<lt::piece_index_t> pieces;
+    pieces.reserve(candidates.size());
+    QSet<int> affectedFiles;
+    for (const int piece : candidates)
+    {
+        const QList<int> owners = m_torrentInfo.fileIndicesForPiece(piece);
+        if (!owners.isEmpty() && std::all_of(owners.cbegin(), owners.cend()
+                , [&fileIndexes](const int owner) { return fileIndexes.contains(owner); }))
+        {
+            pieces.emplace_back(piece);
+            for (const int owner : owners)
+                affectedFiles.insert(owner);
+        }
+    }
+
+    // file_completed_alert only ever sets these bits. Discarding is the
+    // reverse transition, so invalidate the completed-file shortcut for every
+    // file touched by an actually discarded piece. Otherwise filesProgress()
+    // keeps returning 100% even after m_filesProgress has been decremented.
+    for (const int index : affectedFiles)
+        m_completedFiles.clearBit(index);
+
+    m_nativeHandle.discard_pieces(pieces);
+    // Do not rely on the next periodic status update to notice libtorrent's
+    // dirty resume-data flag. Persist the new have-bitfield promptly so a
+    // shutdown cannot resurrect physically discarded pieces.
+    deferredRequestResumeData();
+}
+
 TorrentInfo TorrentImpl::info() const
 {
     return m_torrentInfo;
@@ -2741,7 +2795,7 @@ void TorrentImpl::updateProgress()
             const int64_t fileOffsetInPiece = pieceOffset - m_torrentInfo.fileOffset(fileIndex);
             const int64_t add = std::min<int64_t>((m_torrentInfo.fileSize(fileIndex) - fileOffsetInPiece), size);
 
-            m_filesProgress[fileIndex] += add;
+            m_filesProgress[fileIndex] += m_pieces.at(index) ? add : -add;
 
             size -= add;
             if (size <= 0)
@@ -2950,8 +3004,11 @@ QFuture<QList<QUrl>> TorrentImpl::fetchURLSeeds() const
 
 QFuture<QList<int>> TorrentImpl::fetchPieceAvailability() const
 {
-    return invokeAsync([nativeHandle = m_nativeHandle]() -> QList<int>
+    return invokeAsync([nativeHandle = m_nativeHandle, torrentInfo = m_torrentInfo]() -> QList<int>
     {
+        if (!torrentInfo.isValid())
+            return {};
+
         try
         {
             std::vector<int> piecesAvailability;

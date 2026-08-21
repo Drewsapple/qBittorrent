@@ -158,6 +158,7 @@ namespace BitTorrent
         PathList filePaths() const override;
         PathList actualFilePaths() const override;
         QList<DownloadPriority> filePriorities() const override;
+        void deleteInternalPieces(const QSet<int> &fileIndexes) override;
 
         TorrentInfo info() const override;
         bool isFinished() const override;

@@ -316,6 +316,23 @@ void TorrentContentWidget::applyPriorities(const BitTorrent::DownloadPriority pr
     }
 }
 
+void TorrentContentWidget::deleteInternalPieces()
+{
+    QSet<int> fileIndexes;
+    for (const QModelIndex &row : selectionModel()->selectedRows(Name))
+        fileIndexes.unite(m_filterModel->getFileIndexes(row));
+
+    if (fileIndexes.isEmpty())
+        return;
+
+    const auto answer = QMessageBox::warning(this, tr("Delete Internal Pieces")
+        , tr("Downloaded pieces used only by the selected files will be deleted. "
+             "The files will be set to Do not download and can be downloaded again later.")
+        , QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+    if (answer == QMessageBox::Yes)
+        contentHandler()->deleteInternalPieces(fileIndexes);
+}
+
 void TorrentContentWidget::applyPrioritiesByOrder()
 {
     // Equally distribute the selected items into groups and for each group assign
@@ -455,6 +472,7 @@ void TorrentContentWidget::displayContextMenu()
     {
         applyPriorities(BitTorrent::DownloadPriority::Ignored);
     });
+    subMenu->addAction(tr("Delete Internal Pieces"), this, &TorrentContentWidget::deleteInternalPieces);
     subMenu->addAction(tr("Normal"), this, [this]
     {
         applyPriorities(BitTorrent::DownloadPriority::Normal);

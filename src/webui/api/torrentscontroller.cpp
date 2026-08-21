@@ -1494,6 +1494,35 @@ void TorrentsController::filePrioAction()
     setResult(QString());
 }
 
+void TorrentsController::deleteInternalPiecesAction()
+{
+    requireParams({u"hash"_s, u"id"_s});
+
+    const auto torrentID = BitTorrent::TorrentID::fromString(params()[u"hash"_s]);
+    BitTorrent::Torrent *const torrent = BitTorrent::Session::instance()->getTorrent(torrentID);
+    if (!torrent)
+        throw APIError(APIErrorType::NotFound);
+    if (!torrent->hasMetadata())
+        throw APIError(APIErrorType::Conflict, tr("Torrent's metadata has not yet downloaded"));
+
+    QSet<int> fileIndexes;
+    for (const QString &fileID : params()[u"id"_s].split(u'|', Qt::SkipEmptyParts))
+    {
+        bool ok = false;
+        const int index = fileID.toInt(&ok);
+        if (!ok)
+            throw APIError(APIErrorType::BadParams, tr("File IDs must be integers"));
+        if ((index < 0) || (index >= torrent->filesCount()))
+            throw APIError(APIErrorType::Conflict, tr("File ID is not valid"));
+        fileIndexes.insert(index);
+    }
+    if (fileIndexes.isEmpty())
+        throw APIError(APIErrorType::BadParams, tr("At least one File ID is required"));
+
+    torrent->deleteInternalPieces(fileIndexes);
+    setResult(QString());
+}
+
 void TorrentsController::uploadLimitAction()
 {
     requireParams({u"hashes"_s});

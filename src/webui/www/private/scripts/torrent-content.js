@@ -389,6 +389,26 @@ window.qBittorrent.TorrentContent ??= (() => {
             updateParentFolder(id);
     };
 
+    const deleteInternalPieces = () => {
+        const selectedRows = torrentFilesTable.selectedRowsIds();
+        const fileIds = new Set();
+        for (const rowId of selectedRows) {
+            const rows = getAllChildren(rowId, Number(torrentFilesTable.getRowFileId(rowId)));
+            for (const fileId of rows.fileIds)
+                fileIds.add(fileId);
+        }
+        if ((fileIds.size === 0) || !window.confirm("QBT_TR(Downloaded pieces used only by the selected files will be deleted. The files will be set to Do not download and can be downloaded again later.)QBT_TR[CONTEXT=TorrentContent]"))
+            return;
+
+        fetch("api/v2/torrents/deleteInternalPieces", {
+            method: "POST",
+            body: new URLSearchParams({
+                hash: torrentsTable.getCurrentTorrentID(),
+                id: [...fileIds].join("|")
+            })
+        });
+    };
+
     const updateParentFolder = (id) => {
         const updateComplete = () => {
             // we've finished recursing
@@ -500,6 +520,9 @@ window.qBittorrent.TorrentContent ??= (() => {
                 },
                 FilePrioIgnore: (element, ref) => {
                     filesPriorityMenuClicked(FilePriority.Ignored);
+                },
+                DeleteInternalPieces: (element, ref) => {
+                    deleteInternalPieces();
                 },
                 FilePrioNormal: (element, ref) => {
                     filesPriorityMenuClicked(FilePriority.Normal);

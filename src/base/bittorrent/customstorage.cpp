@@ -201,6 +201,12 @@ void CustomDiskIOThread::async_clear_piece(lt::storage_index_t storage, lt::piec
     m_nativeDiskIO->async_clear_piece(storage, index, std::move(handler));
 }
 
+void CustomDiskIOThread::async_discard_piece(lt::storage_index_t storage, lt::piece_index_t index
+                                             , std::function<void (lt::piece_index_t, const lt::storage_error &)> handler)
+{
+    m_nativeDiskIO->async_discard_piece(storage, index, std::move(handler));
+}
+
 void CustomDiskIOThread::update_stats_counters(lt::counters &counters) const
 {
     m_nativeDiskIO->update_stats_counters(counters);

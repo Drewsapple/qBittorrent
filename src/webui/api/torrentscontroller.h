@@ -93,6 +93,7 @@ private slots:
     void removeTrackersAction();
     void addPeersAction();
     void filePrioAction();
+    void deleteInternalPiecesAction();
     void uploadLimitAction();
     void downloadLimitAction();
     void setUploadLimitAction();

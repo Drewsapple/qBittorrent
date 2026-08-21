@@ -35,6 +35,8 @@
 #include "base/exceptions.h"
 #include "base/path.h"
 
+void BitTorrent::TorrentContentHandler::deleteInternalPieces(const QSet<int> &) {}
+
 void BitTorrent::TorrentContentHandler::renameFile(const Path &oldPath, const Path &newPath)
 {
     if (!oldPath.isValid())

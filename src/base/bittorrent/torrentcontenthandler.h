@@ -29,6 +29,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 
 #include "base/pathfwd.h"
 #include "downloadpriority.h"
@@ -63,6 +64,7 @@ namespace BitTorrent
 
         virtual void renameFile(int index, const Path &newPath) = 0;
         virtual void prioritizeFiles(const QList<DownloadPriority> &priorities) = 0;
+        virtual void deleteInternalPieces(const QSet<int> &);
         virtual void flushCache() const = 0;
 
         void renameFile(const Path &oldPath, const Path &newPath);

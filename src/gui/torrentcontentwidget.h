@@ -121,6 +121,7 @@ private:
     void renameSelectedFile();
     void batchRenameFiles();
     void applyPriorities(BitTorrent::DownloadPriority priority);
+    void deleteInternalPieces();
     void applyPrioritiesByOrder();
     Path getFullPath(const QModelIndex &index) const;
     void onItemDoubleClicked(const QModelIndex &index);
